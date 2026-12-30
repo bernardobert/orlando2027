@@ -368,7 +368,8 @@ function apply(key){
   cards.forEach(function(c,i){c.tabIndex=0;
     c.addEventListener('click',function(e){if(!e.target.closest('a'))open(i)});
     c.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target===c)open(i)})});
-  apply();list();pull();document.addEventListener('visibilitychange',function(){if(!document.hidden)pull()});
+  apply();list();pull();window.addEventListener('online',pull);
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});document.addEventListener('visibilitychange',function(){if(!document.hidden)pull()});
 })();
 </script>
 <script>
@@ -380,8 +381,8 @@ function apply(key){
   function dolar(){
     fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL').then(function(r){return r.json()}).then(function(d){return +d.USDBRL.bid})
     .catch(function(){return fetch('https://open.er-api.com/v6/latest/USD').then(function(r){return r.json()}).then(function(d){return d.rates.BRL})})
-    .then(function(v){if(!v)throw 0;document.getElementById('usd').textContent=brl(v);document.getElementById('usdh').textContent='Cotação comercial, consultada às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Cartão e casa de câmbio cobram mais.'})
-    .catch(function(){document.getElementById('usdh').textContent='Sem cotação agora.'})}
+    .then(function(v){if(!v)throw 0;document.getElementById('usd').textContent=brl(v);try{localStorage.setItem('orlando-usd',v)}catch(e){}document.getElementById('usdh').textContent='Cotação comercial, consultada às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Cartão e casa de câmbio cobram mais.'})
+    .catch(function(){var u;try{u=+localStorage.getItem('orlando-usd')}catch(e){}if(u)document.getElementById('usd').textContent=brl(u);document.getElementById('usdh').textContent=u?'Sem internet: última cotação consultada.':'Sem cotação agora.'})}
   function barra(nome,v,total,sub){var c=el('div','',box);c.className='bi';var l=el('div','',c);el('b',nome,l);el('b',brl(v),l);el('i','',c).style.width=Math.max(3,total?v/total*100:0)+'%';el('small',sub,c)}
   function draw(){
     var r=data.res;box.textContent='';btn.textContent='↻ Atualizar orçamento';
@@ -408,7 +409,9 @@ function apply(key){
       busy=false;
       if(d.error){try{localStorage.removeItem('orlando-codigo')}catch(e){}alert('Código incorreto.');return}
       if(!d.secoes){alert('Falta atualizar o Apps Script.');return}
-      try{localStorage.setItem('orlando-codigo',code)}catch(e){}data=d;draw()}).catch(function(){busy=false;if(ask)alert('Não consegui falar com a planilha.')})}
+      try{localStorage.setItem('orlando-codigo',code)}catch(e){}data=d;try{localStorage.setItem('orlando-orc',JSON.stringify(d))}catch(e){}draw()}).catch(function(){busy=false;if(ask)alert('Não consegui falar com a planilha.')})}
+  try{var salvo=JSON.parse(localStorage.getItem('orlando-orc'));if(salvo&&salvo.secoes&&localStorage.getItem('orlando-codigo')){data=salvo;draw()}}catch(e){}
+  window.addEventListener('online',function(){dolar();load(false)});
   function ver(){dolar();load(false)}
   btn.addEventListener('click',function(){dolar();load(true)});
   document.querySelector('.nav [data-t="orc"]').addEventListener('click',ver);
