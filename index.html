@@ -107,6 +107,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .tot{text-align:center}.tot strong{display:block;font-size:2rem;font-family:'Fredoka',system-ui,sans-serif}
 .bi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}.bi div{display:flex;justify-content:space-between;gap:8px}
 .bi small{color:var(--muted)}.bi i{display:block;height:8px;border-radius:8px;background:var(--gold);margin:8px 0 4px}
+.cp{display:flex;gap:8px;align-items:flex-end}.cp label{flex:1;min-width:0}.cp input,.cp button{font:inherit;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg)}.cp input{display:block;width:100%;box-sizing:border-box;margin-top:4px}
 </style>
 </head>
 <body>
@@ -372,33 +373,39 @@ function apply(key){
 <script>
 (function(){
   var API=(document.body.innerHTML.match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/)||[''])[0];
-  var box=document.getElementById('orc'),btn=document.getElementById('verorc'),rate=0,data=null;
+  var box=document.getElementById('orc'),btn=document.getElementById('verorc'),data=null,busy=false;
   function el(t,x,p){var e=document.createElement(t);if(x)e.textContent=x;p.appendChild(e);return e}
-  function num(v){return parseFloat(String(v).replace(/[^\d,-]/g,'').replace(',','.'))||0}
   function brl(n){return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
   function dolar(){
     fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL').then(function(r){return r.json()}).then(function(d){return +d.USDBRL.bid})
     .catch(function(){return fetch('https://open.er-api.com/v6/latest/USD').then(function(r){return r.json()}).then(function(d){return d.rates.BRL})})
-    .then(function(v){if(!v)throw 0;rate=v;document.getElementById('usd').textContent=brl(v);document.getElementById('usdh').textContent='Cotação comercial, consultada às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Cartão e casa de câmbio cobram mais.';draw()})
-    .catch(function(){if(!rate)document.getElementById('usdh').textContent='Sem cotação agora.'})}
+    .then(function(v){if(!v)throw 0;document.getElementById('usd').textContent=brl(v);document.getElementById('usdh').textContent='Cotação comercial, consultada às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Cartão e casa de câmbio cobram mais.'})
+    .catch(function(){document.getElementById('usdh').textContent='Sem cotação agora.'})}
+  function barra(nome,v,total,sub){var c=el('div','',box);c.className='bi';var l=el('div','',c);el('b',nome,l);el('b',brl(v),l);el('i','',c).style.width=Math.max(3,total?v/total*100:0)+'%';el('small',sub,c)}
   function draw(){
-    if(!data)return;box.textContent='';btn.textContent='↻ Atualizar orçamento';
-    var total=num(data.total[4]),top=el('article','',box);top.className='box tot';
-    el('span','Total para 2 pessoas',top);el('strong',brl(total),top);
-    el('span',brl(total/2)+' por pessoa'+(rate?' · cerca de US$ '+Math.round(total/rate).toLocaleString('pt-BR')+' no total':''),top);
-    var max=Math.max.apply(null,data.itens.map(function(r){return num(r[4])}))||1;
-    data.itens.slice().sort(function(a,b){return num(b[4])-num(a[4])}).forEach(function(r){
-      var v=num(r[4]),c=el('div','',box);c.className='bi';var l=el('div','',c);el('b',r[0],l);el('b',v?brl(v):'a definir',l);
-      if(v){el('i','',c).style.width=Math.max(3,v/max*100)+'%';el('small',brl(v/2)+' por pessoa · '+Math.round(v/total*100)+'% do total',c)}})}
-  function load(ask){
+    var r=data.res;box.textContent='';btn.textContent='↻ Atualizar orçamento';
+    var top=el('article','',box);top.className='box tot';el('span','Total da viagem (2 pessoas)',top);el('strong',brl(r.total),top);el('span',brl(r.total/2)+' por pessoa',top);
+    [['Ingressos',r.ingressos],['Passagens',r.passagem],['Dólares (US$ '+r.dolares.toLocaleString('pt-BR')+')',r.dolaresRs],['Transporte',r.transporte]].forEach(function(x){barra(x[0],x[1],r.total,Math.round(x[1]/r.total*100)+'% do total')});
+    el('h3','Ingressos por parque',box);
+    data.parques.forEach(function(p){barra(p.nome,p.total,r.ingressos,p.parques.join(' · '))});
+    el('h3','Parcelas',box);var pc=el('div','',box);pc.className='bi';data.parcelas.forEach(function(x){var l=el('div','',pc);el('span',x[0],l);el('b',x[1],l)});
+    el('h3','Editar valores',box);
+    data.campos.forEach(function(f){
+      var c=el('div','',box);c.className='bi cp';var l=el('label',f.nome+' ('+f.un+')',c),i=el('input','',l);i.type='number';i.step='any';i.min='0';i.inputMode='decimal';i.value=f.v;
+      var b=el('button','Salvar',c);b.type='button';b.addEventListener('click',function(){var v=parseFloat(i.value);if(!(v>=0))return;if(confirm('Mudar "'+f.nome+'" na planilha?'))load(true,[f.id,v])})});
+  }
+  function load(ask,set){
     var code;try{code=localStorage.getItem('orlando-codigo')}catch(e){}
-    if(!code&&ask)code=prompt('Código da família');if(!code)return;
-    fetch(API,{method:'POST',body:JSON.stringify({budget:1,code:code})}).then(function(r){return r.json()}).then(function(d){
+    if(!code&&ask)code=prompt('Código da família');if(!code||busy)return;busy=true;
+    fetch(API,{method:'POST',body:JSON.stringify({budget:1,code:code,set:set})}).then(function(r){return r.json()}).then(function(d){
+      busy=false;
       if(d.error){try{localStorage.removeItem('orlando-codigo')}catch(e){}alert('Código incorreto.');return}
-      if(!d.itens){alert('Falta atualizar o Apps Script.');return}
-      try{localStorage.setItem('orlando-codigo',code)}catch(e){}data=d;draw()}).catch(function(){if(ask)alert('Não consegui carregar o orçamento.')})}
+      if(!d.res){alert('Falta atualizar o Apps Script.');return}
+      try{localStorage.setItem('orlando-codigo',code)}catch(e){}data=d;draw()}).catch(function(){busy=false;if(ask)alert('Não consegui falar com a planilha.')})}
+  function ver(){dolar();if(!box.contains(document.activeElement))load(false)}
   btn.addEventListener('click',function(){dolar();load(true)});
-  document.querySelector('.nav [data-t="orc"]').addEventListener('click',function(){dolar();load(false)});
+  document.querySelector('.nav [data-t="orc"]').addEventListener('click',ver);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&!document.getElementById('t-orc').hidden)ver()});
   dolar();
 })();
 </script>
