@@ -102,6 +102,11 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 #det h2{font-family:'Fredoka',system-ui,sans-serif;font-size:1.9rem;margin:6px 0;border-left:6px solid var(--c,var(--gold));padding-left:10px}
 .tl{list-style:none;padding:0}.tl li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.tl b{flex:0 0 86px}
 .ed{display:flex;flex-direction:column;gap:8px;margin-top:20px}.ed input,.ed textarea,.ed select,.ed button{font:inherit;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--fg)}
+.fx{text-align:center}.fx span{display:block;color:var(--muted);font-size:.85rem}.fx strong{font-family:'Fredoka',system-ui,sans-serif;font-size:2.4rem}
+.big{width:100%;font:inherit;font-weight:700;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--fg)}
+.tot{text-align:center}.tot strong{display:block;font-size:2rem;font-family:'Fredoka',system-ui,sans-serif}
+.bi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}.bi div{display:flex;justify-content:space-between;gap:8px}
+.bi small{color:var(--muted)}.bi i{display:block;height:8px;border-radius:8px;background:var(--gold);margin:8px 0 4px}
 </style>
 </head>
 <body>
@@ -133,8 +138,12 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 <p class="hint" id="prog"></p><div id="cl" class="cl"></div>
 <div class="add"><input id="novo" type="text" maxlength="80" placeholder="Adicionar outra coisa" aria-label="Novo item"><button type="button" id="add">Adicionar</button></div>
 <p class="hint" id="modo"></p></section>
+<section class="tab" id="t-orc" hidden>
+<article class="box fx"><span>Dólar hoje</span><strong id="usd">…</strong><span id="usdh"></span></article>
+<div id="orc"></div><button type="button" class="big" id="verorc">🔒 Ver orçamento</button>
+</section>
 </main>
-<nav class="nav" aria-label="Seções"><button type="button" data-t="roteiro" aria-current="page"><span>🗓️</span>Roteiro</button><button type="button" data-t="check"><span>✅</span>Checklist</button><button type="button" data-t="voos"><span>✈️</span>Voos</button><button type="button" data-t="docs"><span>📁</span>Documentos</button></nav>
+<nav class="nav" aria-label="Seções"><button type="button" data-t="roteiro" aria-current="page"><span>🗓️</span>Roteiro</button><button type="button" data-t="check"><span>✅</span>Checklist</button><button type="button" data-t="voos"><span>✈️</span>Voos</button><button type="button" data-t="docs"><span>📁</span>Documentos</button><button type="button" data-t="orc"><span>💰</span>Orçamento</button></nav>
 <footer>Dias de reserva para chuva: 25/06 para a Universal e 30/06 para a Disney.</footer>
 <script>
 var CATS={
@@ -358,6 +367,39 @@ function apply(key){
     c.addEventListener('click',function(e){if(!e.target.closest('a'))open(i)});
     c.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target===c)open(i)})});
   apply();list();pull();document.addEventListener('visibilitychange',function(){if(!document.hidden)pull()});
+})();
+</script>
+<script>
+(function(){
+  var API=(document.body.innerHTML.match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/)||[''])[0];
+  var box=document.getElementById('orc'),btn=document.getElementById('verorc'),rate=0,data=null;
+  function el(t,x,p){var e=document.createElement(t);if(x)e.textContent=x;p.appendChild(e);return e}
+  function num(v){return parseFloat(String(v).replace(/[^\d,-]/g,'').replace(',','.'))||0}
+  function brl(n){return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+  function dolar(){
+    fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL').then(function(r){return r.json()}).then(function(d){return +d.USDBRL.bid})
+    .catch(function(){return fetch('https://open.er-api.com/v6/latest/USD').then(function(r){return r.json()}).then(function(d){return d.rates.BRL})})
+    .then(function(v){if(!v)throw 0;rate=v;document.getElementById('usd').textContent=brl(v);document.getElementById('usdh').textContent='Cotação comercial, consultada às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'. Cartão e casa de câmbio cobram mais.';draw()})
+    .catch(function(){if(!rate)document.getElementById('usdh').textContent='Sem cotação agora.'})}
+  function draw(){
+    if(!data)return;box.textContent='';btn.textContent='↻ Atualizar orçamento';
+    var total=num(data.total[4]),top=el('article','',box);top.className='box tot';
+    el('span','Total para 2 pessoas',top);el('strong',brl(total),top);
+    el('span',brl(total/2)+' por pessoa'+(rate?' · cerca de US$ '+Math.round(total/rate).toLocaleString('pt-BR')+' no total':''),top);
+    var max=Math.max.apply(null,data.itens.map(function(r){return num(r[4])}))||1;
+    data.itens.slice().sort(function(a,b){return num(b[4])-num(a[4])}).forEach(function(r){
+      var v=num(r[4]),c=el('div','',box);c.className='bi';var l=el('div','',c);el('b',r[0],l);el('b',v?brl(v):'a definir',l);
+      if(v){el('i','',c).style.width=Math.max(3,v/max*100)+'%';el('small',brl(v/2)+' por pessoa · '+Math.round(v/total*100)+'% do total',c)}})}
+  function load(ask){
+    var code;try{code=localStorage.getItem('orlando-codigo')}catch(e){}
+    if(!code&&ask)code=prompt('Código da família');if(!code)return;
+    fetch(API,{method:'POST',body:JSON.stringify({budget:1,code:code})}).then(function(r){return r.json()}).then(function(d){
+      if(d.error){try{localStorage.removeItem('orlando-codigo')}catch(e){}alert('Código incorreto.');return}
+      if(!d.itens){alert('Falta atualizar o Apps Script.');return}
+      try{localStorage.setItem('orlando-codigo',code)}catch(e){}data=d;draw()}).catch(function(){if(ask)alert('Não consegui carregar o orçamento.')})}
+  btn.addEventListener('click',function(){dolar();load(true)});
+  document.querySelector('.nav [data-t="orc"]').addEventListener('click',function(){dolar();load(false)});
+  dolar();
 })();
 </script>
 </body>
