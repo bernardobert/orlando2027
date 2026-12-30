@@ -108,6 +108,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .bi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}.bi div{display:flex;justify-content:space-between;gap:8px}
 .bi small{color:var(--muted)}.bi i{display:block;height:8px;border-radius:8px;background:var(--gold);margin:8px 0 4px}
 .cp{display:flex;gap:8px;align-items:flex-end}.cp label{flex:1;min-width:0}.cp input,.cp button{font:inherit;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg)}.cp input{display:block;width:100%;box-sizing:border-box;margin-top:4px}
+.val{font:inherit;font-weight:700;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -386,13 +387,17 @@ function apply(key){
     var r=data.res;box.textContent='';btn.textContent='↻ Atualizar orçamento';
     var top=el('article','',box);top.className='box tot';el('span','Total da viagem (2 pessoas)',top);el('strong',brl(r.total),top);el('span',brl(r.total/2)+' por pessoa',top);
     [['Ingressos',r.ingressos],['Passagens',r.passagem],['Dólares (US$ '+r.dolares.toLocaleString('pt-BR')+')',r.dolaresRs],['Transporte',r.transporte]].forEach(function(x){barra(x[0],x[1],r.total,Math.round(x[1]/r.total*100)+'% do total')});
-    el('h3','Ingressos por parque',box);
-    data.parques.forEach(function(p){barra(p.nome,p.total,r.ingressos,p.parques.join(' · '))});
-    el('h3','Parcelas',box);var pc=el('div','',box);pc.className='bi';data.parcelas.forEach(function(x){var l=el('div','',pc);el('span',x[0],l);el('b',x[1],l)});
-    el('h3','Editar valores',box);
-    data.campos.forEach(function(f){
-      var c=el('div','',box);c.className='bi cp';var l=el('label',f.nome+' ('+f.un+')',c),i=el('input','',l);i.type='number';i.step='any';i.min='0';i.inputMode='decimal';i.value=f.v;
-      var b=el('button','Salvar',c);b.type='button';b.addEventListener('click',function(){var v=parseFloat(i.value);if(!(v>=0))return;if(confirm('Mudar "'+f.nome+'" na planilha?'))load(true,[f.id,v])})});
+    el('p','Toque em um valor para mudar. A planilha converte com o dólar a '+brl(r.cambio)+'.',box).className='hint';
+    data.secoes.forEach(function(s){
+      el('h3',s.t,box);var c=el('div','',box);c.className='bi';
+      s.itens.forEach(function(f){
+        var l=el('div','',c);l.style.cssText='align-items:center;margin:4px 0';el('span',f.n,l);
+        var txt=f.un==='dias'?f.v+' dias':f.un+' '+f.v.toLocaleString('pt-BR',{maximumFractionDigits:2});
+        var b=el('button',txt+' ✏️',l);b.type='button';b.className='val';
+        b.addEventListener('click',function(){var t=prompt(f.n+' ('+f.un+')',String(f.v).replace('.',','));if(t===null)return;
+          t=t.trim();if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');var v=Number(t);
+          if(t===''||!(v>=0)){alert('Digite só o número.');return}load(true,[f.ref,v])})})});
+    el('h3','Parcelas (calculadas)',box);var pc=el('div','',box);pc.className='bi';data.parcelas.forEach(function(x){var l=el('div','',pc);el('span',x[0],l);el('b',x[1],l)});
   }
   function load(ask,set){
     var code;try{code=localStorage.getItem('orlando-codigo')}catch(e){}
@@ -400,9 +405,9 @@ function apply(key){
     fetch(API,{method:'POST',body:JSON.stringify({budget:1,code:code,set:set})}).then(function(r){return r.json()}).then(function(d){
       busy=false;
       if(d.error){try{localStorage.removeItem('orlando-codigo')}catch(e){}alert('Código incorreto.');return}
-      if(!d.res){alert('Falta atualizar o Apps Script.');return}
+      if(!d.secoes){alert('Falta atualizar o Apps Script.');return}
       try{localStorage.setItem('orlando-codigo',code)}catch(e){}data=d;draw()}).catch(function(){busy=false;if(ask)alert('Não consegui falar com a planilha.')})}
-  function ver(){dolar();if(!box.contains(document.activeElement))load(false)}
+  function ver(){dolar();load(false)}
   btn.addEventListener('click',function(){dolar();load(true)});
   document.querySelector('.nav [data-t="orc"]').addEventListener('click',ver);
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&!document.getElementById('t-orc').hidden)ver()});
