@@ -386,11 +386,13 @@ function apply(key){
   function draw(){
     var r=data.res;box.textContent='';btn.textContent='↻ Atualizar orçamento';
     var top=el('article','',box);top.className='box tot';el('span','Total da viagem (2 pessoas)',top);el('strong',brl(r.total),top);el('span',brl(r.total/2)+' por pessoa',top);
-    [['Ingressos',r.ingressos],['Passagens',r.passagem],['Dólares (US$ '+r.dolares.toLocaleString('pt-BR')+')',r.dolaresRs],['Transporte',r.transporte]].forEach(function(x){barra(x[0],x[1],r.total,Math.round(x[1]/r.total*100)+'% do total')});
+    var compras=0;data.secoes.forEach(function(s){s.itens.forEach(function(f){if(f.ref==='Orçamento_v2!B9')compras=f.v})});
+    [['Ingressos',r.ingressos],['Passagens',r.passagem],['Alimentação (US$ '+(r.dolares-compras)+')',(r.dolares-compras)*r.cambio],['Compras (US$ '+compras+')',compras*r.cambio],['Carro e transporte',r.transporte]].forEach(function(x){barra(x[0],x[1],r.total,Math.round(x[1]/r.total*100)+'% do total')});
     el('p','Toque em um valor para mudar. A planilha converte com o dólar a '+brl(r.cambio)+'.',box).className='hint';
     data.secoes.forEach(function(s){
       el('h3',s.t,box);var c=el('div','',box);c.className='bi';
       s.itens.forEach(function(f){
+        if(f.ref.indexOf('Transporte!')===0){var nomes={E5:'Aluguel do carro com seguro',E6:'Estacionamento',E7:'Gasolina'},k=f.ref.split('!')[1];if(!nomes[k])return;f.n=nomes[k]}
         var l=el('div','',c);l.style.cssText='align-items:center;margin:4px 0';el('span',f.n,l);
         var txt=f.un==='dias'?f.v+' dias':f.un+' '+f.v.toLocaleString('pt-BR',{maximumFractionDigits:2});
         var b=el('button',txt+' ✏️',l);b.type='button';b.className='val';
